@@ -1,0 +1,212 @@
+openapi: 3.1.0
+info:
+  title: IMDb Actor Lookup External Contract
+  version: 0.1.0
+  description: |
+    External contract used by the static frontend to integrate required IMDb account,
+    title, cast, actor filmography, and user ratings data for this feature.
+servers:
+  - url: https://api.imdb.com
+    description: IMDb API base URL (placeholder; exact host/path may vary by IMDb program)
+paths:
+  /oauth/authorize:
+    get:
+      summary: Start account linking flow
+      parameters:
+        - in: query
+          name: client_id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: redirect_uri
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: response_type
+          required: true
+          schema:
+            type: string
+            enum: [code]
+        - in: query
+          name: scope
+          required: true
+          schema:
+            type: string
+  /oauth/token:
+    post:
+      summary: Exchange authorization code for access token
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, code, redirect_uri, client_id]
+              properties:
+                grant_type:
+                  type: string
+                  enum: [authorization_code]
+                code:
+                  type: string
+                redirect_uri:
+                  type: string
+                client_id:
+                  type: string
+      responses:
+        "200":
+          description: Token response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+  /titles/search:
+    get:
+      summary: Search movie titles by query text
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: type
+          required: false
+          schema:
+            type: string
+            enum: [movie]
+      responses:
+        "200":
+          description: Matching movie results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MovieSearchResult"
+  /titles/{movieId}/credits:
+    get:
+      summary: Get cast list for selected movie
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: movieId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Movie cast list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cast:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CastMember"
+  /names/{actorId}/filmography:
+    get:
+      summary: Get selected actor filmography
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: actorId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Actor filmography titles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  titles:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FilmographyEntry"
+  /users/me/ratings:
+    get:
+      summary: Get linked user's ratings list
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Rated titles for current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ratings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UserRatingEntry"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    TokenResponse:
+      type: object
+      required: [access_token, token_type]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+    MovieSearchResult:
+      type: object
+      required: [movieId, title]
+      properties:
+        movieId:
+          type: string
+        title:
+          type: string
+        releaseYear:
+          type: integer
+    CastMember:
+      type: object
+      required: [actorId, actorName]
+      properties:
+        actorId:
+          type: string
+        actorName:
+          type: string
+        characterName:
+          type: string
+    FilmographyEntry:
+      type: object
+      required: [movieId, title]
+      properties:
+        movieId:
+          type: string
+        title:
+          type: string
+        releaseYear:
+          type: integer
+    UserRatingEntry:
+      type: object
+      required: [movieId, title]
+      properties:
+        movieId:
+          type: string
+        title:
+          type: string
+        ratingValue:
+          type: number
